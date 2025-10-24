@@ -79,3 +79,40 @@ def test_bag_bounds(tmp_day_time_bag):
            second=59, microsecond=999999, tzinfo=timezone.utc))
     assert (bag_end == datetime(1970, 1, 1, hour=14, minute=0,
            second=0, microsecond=1, tzinfo=timezone.utc))
+
+
+def test_datetime_to_ros_time_preserves_nanoseconds():
+    """Test that datetime_to_ros_time preserves full nanosecond precision.
+
+    This test verifies the fix for the bug where nanoseconds were being
+    truncated, causing multiple messages to have identical whole-second
+    timestamps.
+    """
+    # Test with a datetime that has microsecond precision
+    # Python datetime has microsecond precision (not nanosecond)
+    dt = datetime(2024, 1, 15, 10, 30, 45, 123456, tzinfo=timezone.utc)
+    ros_time = datetime_to_ros_time(dt)
+
+    # Convert back to verify we didn't lose precision
+    expected_ns = int(dt.timestamp() * 1e9)
+    assert ros_time.nanoseconds == expected_ns
+
+    # Verify that seconds and nanoseconds parts are both non-zero
+    (secs, nanosecs) = ros_time.seconds_nanoseconds()
+    assert secs == 1705316445  # Expected seconds portion
+    assert nanosecs == 123456000  # Expected nanoseconds portion (microseconds * 1000)
+
+    # Test edge case: timestamp with fractional seconds
+    dt2 = datetime(2024, 1, 15, 10, 30, 45, 999999, tzinfo=timezone.utc)
+    ros_time2 = datetime_to_ros_time(dt2)
+    expected_ns2 = int(dt2.timestamp() * 1e9)
+    assert ros_time2.nanoseconds == expected_ns2
+
+    (secs2, nanosecs2) = ros_time2.seconds_nanoseconds()
+    assert secs2 == 1705316445
+    assert nanosecs2 == 999999000
+
+    # Test that two different timestamps are actually different
+    # Without the fix, these might be truncated to the same second
+    assert ros_time.nanoseconds != ros_time2.nanoseconds
+    assert nanosecs != nanosecs2

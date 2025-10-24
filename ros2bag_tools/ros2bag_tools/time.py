@@ -28,7 +28,7 @@ from rosbag2_py import BagMetadata
 
 
 def datetime_to_ros_time(t: datetime) -> Time:
-    return Time(seconds=t.timestamp())
+    return Time(nanoseconds=int(t.timestamp() * 1e9))
 
 
 def metatime_to_datetime(t: Union[Time, datetime]) -> datetime:
